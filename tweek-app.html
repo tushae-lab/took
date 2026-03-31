@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tweek — Weekly Planner</title>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #f4f1eb;
+  --paper: #ffffff;
+  --ink: #1c1c1c;
+  --ink-mid: #555;
+  --ink-soft: #999;
+  --ink-faint: #ccc;
+  --border: #e5e0d8;
+  --today-accent: #e8a020;
+  --today-bg: #fffbf0;
+  --accent: #3d7a57;
+  --accent-light: #edf5f0;
+  --nav-h: 56px;
+}
+
+html, body { height: 100%; }
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* NAV */
+nav {
+  height: var(--nav-h);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  gap: 12px;
+  z-index: 50;
+}
+
+.logo {
+  font-family: 'Lora', serif;
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+.logo em { font-style: italic; color: var(--accent); }
+
+.nav-mid {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  justify-content: center;
+}
+
+.icon-btn {
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: transparent;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--ink-soft);
+  font-size: 16px;
+  transition: all .15s;
+  flex-shrink: 0;
+  line-height: 1;
+}
+.icon-btn:hover { border-color: var(--ink-mid); color: var(--ink); background: var(--bg); }
+
+.week-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-mid);
+  white-space: nowrap;
+  min-width: 160px;
+  text-align: center;
+}
+
+.today-btn {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 14px;
+  border-radius: 20px;
+  border: 1.5px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+  letter-spacing: 0.2px;
+  transition: opacity .15s;
+  flex-shrink: 0;
+}
+.today-btn:hover { opacity: 0.82; }
+
+.theme-select {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 5px 8px;
+  background: var(--paper);
+  color: var(--ink-mid);
+  cursor: pointer;
+  outline: none;
+  transition: border-color .15s;
+  flex-shrink: 0;
+}
+.theme-select:hover, .theme-select:focus { border-color: var(--ink-mid); }
+
+/* GRID */
+.grid-wrap {
+  flex: 1;
+  overflow-x: auto;
+  overflow-y: hidden;
+  display: flex;
+  min-height: 0;
+}
+
+.week-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(130px, 1fr)) 160px;
+  min-width: 880px;
+  width: 100%;
+  height: 100%;
+  border-left: 1px solid var(--border);
+}
+
+/* COLUMN */
+.day-col {
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border);
+  background: var(--paper);
+  height: 100%;
+  overflow: hidden;
+  transition: background .18s;
+}
+.day-col.is-today { background: var(--today-bg); }
+.day-col.is-someday { background: #fafaf8; }
+.day-col.drag-over { background: var(--accent-light) !important; }
+
+/* HEADER */
+.col-header {
+  padding: 14px 12px 10px;
+  border-bottom: 2px solid var(--border);
+  flex-shrink: 0;
+}
+.is-today .col-header { border-bottom-color: var(--today-accent); }
+
+.col-day-name {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  margin-bottom: 4px;
+}
+.is-today .col-day-name { color: var(--today-accent); }
+
+.col-day-num {
+  font-family: 'Lora', serif;
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1;
+  color: var(--ink);
+}
+.is-today .col-day-num { color: var(--today-accent); }
+.is-someday .col-day-num { font-size: 15px; font-style: italic; color: var(--ink-soft); margin-top: 6px; }
+
+/* SCROLLABLE BODY */
+.col-body {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 6px 0 12px;
+  min-height: 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+.col-body::-webkit-scrollbar { width: 3px; }
+.col-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+/* ADD INPUT */
+.col-add {
+  flex-shrink: 0;
+  padding: 5px 8px 8px;
+  border-top: 1px solid var(--border);
+  background: inherit;
+}
+.add-input {
+  width: 100%;
+  border: none;
+  background: transparent;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  color: var(--ink);
+  outline: none;
+  resize: none;
+  line-height: 1.45;
+  overflow: hidden;
+  display: block;
+}
+.add-input::placeholder { color: var(--ink-faint); }
+
+/* TASK ROW */
+.task-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 5px 8px 5px 8px;
+  border-radius: 5px;
+  margin: 0 2px;
+  position: relative;
+  transition: background .1s;
+  cursor: default;
+}
+.task-row:hover { background: rgba(0,0,0,0.032); }
+.task-row.dragging { opacity: 0.3; }
+
+/* Checkbox */
+.task-cb {
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink-faint);
+  flex-shrink: 0;
+  cursor: pointer;
+  margin-top: 2px;
+  display: flex; align-items: center; justify-content: center;
+  transition: all .15s;
+  background: transparent;
+}
+.task-cb:hover { border-color: var(--accent); }
+.task-row.is-done .task-cb { background: var(--accent); border-color: var(--accent); }
+.task-row.is-done .task-cb::after { content: '✓'; font-size: 8px; color: #fff; font-weight: 700; }
+
+/* Text */
+.task-txt {
+  flex: 1;
+  font-size: 13px;
+  line-height: 1.48;
+  color: var(--ink);
+  word-break: break-word;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  font-family: 'DM Sans', sans-serif;
+  outline: none;
+  resize: none;
+  padding: 0;
+  overflow: hidden;
+  cursor: text;
+  display: block;
+}
+.task-row.is-done .task-txt { text-decoration: line-through; color: var(--ink-faint); }
+
+/* Color bars */
+.task-row[data-color="red"] .task-txt    { border-left: 3px solid #ff6b6b; padding-left: 7px; }
+.task-row[data-color="orange"] .task-txt { border-left: 3px solid #ff9f43; padding-left: 7px; }
+.task-row[data-color="yellow"] .task-txt { border-left: 3px solid #ffd43b; padding-left: 7px; }
+.task-row[data-color="green"] .task-txt  { border-left: 3px solid #51cf66; padding-left: 7px; }
+.task-row[data-color="blue"] .task-txt   { border-left: 3px solid #339af0; padding-left: 7px; }
+.task-row[data-color="purple"] .task-txt { border-left: 3px solid #cc5de8; padding-left: 7px; }
+.task-row[data-color="pink"] .task-txt   { border-left: 3px solid #f783ac; padding-left: 7px; }
+
+/* Delete */
+.task-del {
+  flex-shrink: 0;
+  width: 18px; height: 18px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: var(--ink-faint);
+  font-size: 16px;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0;
+  transition: opacity .12s, color .12s;
+  margin-top: 1px;
+  line-height: 1;
+  padding: 0;
+}
+.task-row:hover .task-del { opacity: 1; }
+.task-del:hover { color: #e03131; }
+
+/* Completed divider */
+.done-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 4px;
+  cursor: pointer;
+  user-select: none;
+}
+.done-divider-line { flex: 1; height: 1px; background: var(--border); }
+.done-divider-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  white-space: nowrap;
+  transition: color .12s;
+}
+.done-divider:hover .done-divider-label { color: var(--ink-soft); }
+
+/* COLOR PICKER */
+.cp-wrap {
+  position: fixed;
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 30px;
+  padding: 7px 10px;
+  display: none;
+  gap: 7px;
+  align-items: center;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.16);
+  z-index: 9000;
+}
+.cpill {
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: transform .1s, border-color .1s;
+  flex-shrink: 0;
+}
+.cpill:hover { transform: scale(1.25); }
+.cpill.on { border-color: var(--ink); }
+.cpill[data-c="none"]   { background: var(--border); }
+.cpill[data-c="red"]    { background: #ff6b6b; }
+.cpill[data-c="orange"] { background: #ff9f43; }
+.cpill[data-c="yellow"] { background: #ffd43b; }
+.cpill[data-c="green"]  { background: #51cf66; }
+.cpill[data-c="blue"]   { background: #339af0; }
+.cpill[data-c="purple"] { background: #cc5de8; }
+.cpill[data-c="pink"]   { background: #f783ac; }
+
+/* CONTEXT MENU */
+.ctx {
+  position: fixed;
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 5px;
+  box-shadow: 0 8px 28px rgba(0,0,0,0.15);
+  z-index: 9999;
+  min-width: 180px;
+  display: none;
+}
+.ctx-item {
+  padding: 7px 12px;
+  font-size: 13px;
+  border-radius: 7px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--ink);
+  transition: background .1s;
+  white-space: nowrap;
+}
+.ctx-item:hover { background: var(--bg); }
+.ctx-item.danger { color: #e03131; }
+.ctx-hr { height: 1px; background: var(--border); margin: 4px 0; }
+
+/* THEMES */
+body.t-blue {
+  --bg: #eef3fb; --paper: #f5f8ff; --border: #d0d9ee;
+  --today-bg: #e8f0fe; --today-accent: #4285f4; --accent: #1a73e8; --accent-light: #e8f0fe;
+}
+body.t-dark {
+  --bg: #1a1a1a; --paper: #242424; --border: #333;
+  --ink: #e0dcd4; --ink-mid: #8a8580; --ink-soft: #666; --ink-faint: #454240;
+  --today-bg: #2a2618; --today-accent: #f0c849; --accent: #6fcf97; --accent-light: #1a2e22;
+}
+body.t-rose {
+  --bg: #fdf0f0; --paper: #fff8f8; --border: #f0d8d8;
+  --today-bg: #fff0f3; --today-accent: #f783ac; --accent: #e64980; --accent-light: #fde8f0;
+}
+body.t-navy {
+  --bg: #0f1623; --paper: #18202e; --border: #263040;
+  --ink: #d8e4f0; --ink-mid: #7a90a8; --ink-soft: #4a6070; --ink-faint: #2a3848;
+  --today-bg: #1a2538; --today-accent: #7eb8f7; --accent: #5aadff; --accent-light: #1a2e48;
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">🐦 <em>tweek</em></div>
+  <div class="nav-mid">
+    <button class="icon-btn" id="btnPrev">‹</button>
+    <div class="week-label" id="weekLabel"></div>
+    <button class="icon-btn" id="btnNext">›</button>
+    <button class="today-btn" id="btnToday">Today</button>
+  </div>
+  <select class="theme-select" id="themeSelect">
+    <option value="">☀ Paper</option>
+    <option value="t-blue">🌊 Blue</option>
+    <option value="t-rose">🌸 Rose</option>
+    <option value="t-dark">🌙 Dark</option>
+    <option value="t-navy">🌌 Navy</option>
+  </select>
+</nav>
+
+<div class="grid-wrap">
+  <div class="week-grid" id="weekGrid"></div>
+</div>
+
+<!-- Color picker -->
+<div class="cp-wrap" id="cpWrap">
+  <div class="cpill on" data-c="none"></div>
+  <div class="cpill" data-c="red"></div>
+  <div class="cpill" data-c="orange"></div>
+  <div class="cpill" data-c="yellow"></div>
+  <div class="cpill" data-c="green"></div>
+  <div class="cpill" data-c="blue"></div>
+  <div class="cpill" data-c="purple"></div>
+  <div class="cpill" data-c="pink"></div>
+</div>
+
+<!-- Context menu -->
+<div class="ctx" id="ctxMenu">
+  <div class="ctx-item" id="ctxColor">🎨 Set color…</div>
+  <div class="ctx-hr"></div>
+  <div class="ctx-item" id="ctxTmrw">→ Move to tomorrow</div>
+  <div class="ctx-item" id="ctxNextWk">⏩ Move to next week</div>
+  <div class="ctx-item" id="ctxSomeday">🌊 Move to Someday</div>
+  <div class="ctx-hr"></div>
+  <div class="ctx-item danger" id="ctxDel">🗑 Delete</div>
+</div>
+
+<script>
+// ── CONSTANTS ──
+const DAY_NAMES = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const COLORS = ['none','red','orange','yellow','green','blue','purple','pink'];
+
+// ── STATE ──
+let weekOffset = 0;
+let tasks = {};
+let doneSectionOpen = {};
+let dragSrc = null;
+let ctxState = null;
+let cpState  = null;
+
+// ── STORAGE ──
+function loadState() {
+  try { tasks = JSON.parse(localStorage.getItem('tw_tasks') || '{}'); } catch { tasks = {}; }
+  try { weekOffset = parseInt(localStorage.getItem('tw_offset') || '0'); } catch { weekOffset = 0; }
+  const theme = localStorage.getItem('tw_theme') || '';
+  document.body.className = theme;
+  document.getElementById('themeSelect').value = theme;
+}
+function saveState() {
+  localStorage.setItem('tw_tasks', JSON.stringify(tasks));
+  localStorage.setItem('tw_offset', String(weekOffset));
+}
+
+// ── UTILS ──
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,5); }
+function dk(d) { return d.toISOString().slice(0,10); }
+function ensureKey(k) { if (!tasks[k]) tasks[k] = []; }
+
+function getWeekDates(offset) {
+  const now = new Date();
+  const dow = (now.getDay() + 6) % 7;
+  const mon = new Date(now);
+  mon.setDate(now.getDate() - dow + offset * 7);
+  return Array.from({length:7}, (_, i) => {
+    const d = new Date(mon);
+    d.setDate(mon.getDate() + i);
+    return d;
+  });
+}
+
+function isToday(d) {
+  const n = new Date();
+  return d.getDate()===n.getDate() && d.getMonth()===n.getMonth() && d.getFullYear()===n.getFullYear();
+}
+
+function autoGrow(el) {
+  el.style.height = '0';
+  el.style.height = el.scrollHeight + 'px';
+}
+
+// ── RENDER ──
+function render() {
+  const days = getWeekDates(weekOffset);
+  const fmt = d => d.toLocaleDateString('en-GB', { day:'numeric', month:'short' });
+  document.getElementById('weekLabel').textContent = `${fmt(days[0])} – ${fmt(days[6])}`;
+
+  const grid = document.getElementById('weekGrid');
+  grid.innerHTML = '';
+
+  days.forEach((d, i) => {
+    grid.appendChild(buildCol(dk(d), DAY_NAMES[i], d.getDate(), isToday(d), false));
+  });
+  grid.appendChild(buildCol('someday', 'Someday', '∞', false, true));
+}
+
+function buildCol(key, name, num, today, someday) {
+  const col = document.createElement('div');
+  col.className = 'day-col' + (today ? ' is-today' : '') + (someday ? ' is-someday' : '');
+  col.dataset.key = key;
+
+  // Header
+  const hdr = document.createElement('div');
+  hdr.className = 'col-header';
+  hdr.innerHTML = `<div class="col-day-name">${name}</div><div class="col-day-num">${num}</div>`;
+  col.appendChild(hdr);
+
+  // Body
+  const body = document.createElement('div');
+  body.className = 'col-body';
+  body.dataset.key = key;
+  fillBody(body, key);
+  col.appendChild(body);
+
+  // Add input
+  const addWrap = document.createElement('div');
+  addWrap.className = 'col-add';
+  const inp = document.createElement('textarea');
+  inp.className = 'add-input';
+  inp.placeholder = '+ Add task…';
+  inp.rows = 1;
+  inp.style.height = '24px';
+  inp.addEventListener('input', () => autoGrow(inp));
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      const txt = inp.value.trim();
+      if (txt) { doAddTask(key, txt); inp.value = ''; inp.style.height = '24px'; }
+    }
+    if (e.key === 'Escape') inp.blur();
+  });
+  addWrap.appendChild(inp);
+  col.appendChild(addWrap);
+
+  // Drag events on column
+  col.addEventListener('dragover', e => { e.preventDefault(); col.classList.add('drag-over'); });
+  col.addEventListener('dragleave', e => { if (!col.contains(e.relatedTarget)) col.classList.remove('drag-over'); });
+  col.addEventListener('drop', e => {
+    e.preventDefault();
+    col.classList.remove('drag-over');
+    if (dragSrc && dragSrc.dayKey !== key) {
+      doMove(dragSrc.dayKey, dragSrc.taskId, key);
+    }
+  });
+
+  return col;
+}
+
+function fillBody(body, key) {
+  body.innerHTML = '';
+  const list = tasks[key] || [];
+  const active = list.filter(t => !t.done);
+  const done   = list.filter(t => t.done);
+
+  active.forEach(t => body.appendChild(buildTaskEl(t, key)));
+
+  if (done.length > 0) {
+    const div = document.createElement('div');
+    div.className = 'done-divider';
+    const arrow = doneSectionOpen[key] ? '▾' : '▸';
+    div.innerHTML = `<div class="done-divider-line"></div><div class="done-divider-label">${arrow} ${done.length} done</div><div class="done-divider-line"></div>`;
+    div.addEventListener('click', () => {
+      doneSectionOpen[key] = !doneSectionOpen[key];
+      fillBody(body, key);
+    });
+    body.appendChild(div);
+    if (doneSectionOpen[key]) done.forEach(t => body.appendChild(buildTaskEl(t, key)));
+  }
+}
+
+function buildTaskEl(t, key) {
+  const row = document.createElement('div');
+  row.className = 'task-row' + (t.done ? ' is-done' : '');
+  row.dataset.id = t.id;
+  row.dataset.color = t.color || 'none';
+  row.draggable = true;
+
+  // Checkbox
+  const cb = document.createElement('div');
+  cb.className = 'task-cb';
+  cb.addEventListener('click', e => { e.stopPropagation(); doToggle(key, t.id); });
+
+  // Text
+  const txt = document.createElement('textarea');
+  txt.className = 'task-txt';
+  txt.value = t.text;
+  txt.rows = 1;
+  txt.style.height = '0';
+  // grow after insert — done via requestAnimationFrame
+  txt.addEventListener('input', () => autoGrow(txt));
+  txt.addEventListener('focus', () => autoGrow(txt));
+  txt.addEventListener('blur', () => {
+    const val = txt.value.trim();
+    if (!val) { doDelete(key, t.id); return; }
+    if (val !== t.text) { t.text = val; saveState(); }
+  });
+  txt.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); txt.blur(); }
+    if (e.key === 'Escape') { txt.value = t.text; txt.blur(); }
+  });
+  txt.addEventListener('mousedown', e => e.stopPropagation());
+
+  // Delete
+  const del = document.createElement('button');
+  del.className = 'task-del';
+  del.innerHTML = '×';
+  del.title = 'Delete';
+  del.addEventListener('click', e => { e.stopPropagation(); doDelete(key, t.id); });
+
+  row.appendChild(cb);
+  row.appendChild(txt);
+  row.appendChild(del);
+
+  // Drag
+  row.addEventListener('dragstart', e => {
+    dragSrc = { dayKey: key, taskId: t.id };
+    row.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', t.id);
+  });
+  row.addEventListener('dragend', () => {
+    dragSrc = null;
+    document.querySelectorAll('.task-row.dragging').forEach(r => r.classList.remove('dragging'));
+  });
+
+  // Context menu
+  row.addEventListener('contextmenu', e => { e.preventDefault(); openCtx(e, key, t.id); });
+
+  // Grow text after DOM insert
+  requestAnimationFrame(() => autoGrow(txt));
+
+  return row;
+}
+
+// ── TASK OPS ──
+function doAddTask(key, text) {
+  ensureKey(key);
+  tasks[key].unshift({ id: uid(), text, done: false, color: 'none' });
+  saveState();
+  refreshBody(key);
+}
+
+function doToggle(key, id) {
+  const t = find(key, id);
+  if (t) t.done = !t.done;
+  saveState();
+  refreshBody(key);
+}
+
+function doDelete(key, id) {
+  if (tasks[key]) tasks[key] = tasks[key].filter(t => t.id !== id);
+  saveState();
+  refreshBody(key);
+}
+
+function doSetColor(key, id, color) {
+  const t = find(key, id);
+  if (t) t.color = color;
+  saveState();
+  // patch the DOM directly — no full re-render needed
+  const row = document.querySelector(`.task-row[data-id="${id}"]`);
+  if (row) row.dataset.color = color;
+}
+
+function doMove(fromKey, id, toKey) {
+  const t = find(fromKey, id);
+  if (!t) return;
+  tasks[fromKey] = tasks[fromKey].filter(t => t.id !== id);
+  ensureKey(toKey);
+  tasks[toKey].push(t);
+  saveState();
+  refreshBody(fromKey);
+  refreshBody(toKey);
+}
+
+function find(key, id) { return (tasks[key]||[]).find(t => t.id === id); }
+
+function refreshBody(key) {
+  const body = document.querySelector(`.col-body[data-key="${key}"]`);
+  if (body) fillBody(body, key);
+}
+
+// ── CONTEXT MENU ──
+const ctxEl = document.getElementById('ctxMenu');
+
+function openCtx(e, key, id) {
+  ctxState = { dayKey: key, taskId: id };
+  ctxEl.style.display = 'block';
+  const x = Math.min(e.clientX, window.innerWidth - 200);
+  const y = Math.min(e.clientY, window.innerHeight - 220);
+  ctxEl.style.left = x + 'px';
+  ctxEl.style.top  = y + 'px';
+}
+function closeCtx() { ctxEl.style.display = 'none'; ctxState = null; }
+
+document.getElementById('ctxColor').addEventListener('click', () => {
+  if (!ctxState) return closeCtx();
+  const { dayKey, taskId } = ctxState;
+  const rect = ctxEl.getBoundingClientRect();
+  closeCtx();
+  openCp({ clientX: rect.left, clientY: rect.top }, dayKey, taskId);
+});
+document.getElementById('ctxDel').addEventListener('click', () => {
+  if (ctxState) doDelete(ctxState.dayKey, ctxState.taskId);
+  closeCtx();
+});
+document.getElementById('ctxTmrw').addEventListener('click', () => {
+  if (!ctxState) return closeCtx();
+  const { dayKey, taskId } = ctxState;
+  closeCtx();
+  const keys = getWeekDates(weekOffset).map(d => dk(d));
+  const idx = keys.indexOf(dayKey);
+  const toKey = idx >= 0 && idx < 6 ? keys[idx+1] : (keys[0]);
+  doMove(dayKey, taskId, toKey);
+});
+document.getElementById('ctxNextWk').addEventListener('click', () => {
+  if (!ctxState) return closeCtx();
+  const { dayKey, taskId } = ctxState;
+  closeCtx();
+  const curKeys = getWeekDates(weekOffset).map(d => dk(d));
+  const nxtKeys = getWeekDates(weekOffset+1).map(d => dk(d));
+  const idx = Math.max(0, curKeys.indexOf(dayKey));
+  doMove(dayKey, taskId, nxtKeys[idx] || nxtKeys[0]);
+});
+document.getElementById('ctxSomeday').addEventListener('click', () => {
+  if (ctxState) doMove(ctxState.dayKey, ctxState.taskId, 'someday');
+  closeCtx();
+});
+
+// ── COLOR PICKER ──
+const cpWrap = document.getElementById('cpWrap');
+
+function openCp(e, key, id) {
+  cpState = { dayKey: key, taskId: id };
+  const cur = find(key, id)?.color || 'none';
+  cpWrap.querySelectorAll('.cpill').forEach(p => p.classList.toggle('on', p.dataset.c === cur));
+  cpWrap.style.display = 'flex';
+  const x = Math.min(e.clientX, window.innerWidth - 230);
+  const y = Math.min(e.clientY + 8, window.innerHeight - 50);
+  cpWrap.style.left = x + 'px';
+  cpWrap.style.top  = y + 'px';
+}
+function closeCp() { cpWrap.style.display = 'none'; cpState = null; }
+
+cpWrap.querySelectorAll('.cpill').forEach(p => {
+  p.addEventListener('click', e => {
+    e.stopPropagation();
+    if (cpState) doSetColor(cpState.dayKey, cpState.taskId, p.dataset.c);
+    closeCp();
+  });
+});
+
+// ── DISMISS OVERLAYS ──
+document.addEventListener('click', e => {
+  if (!ctxEl.contains(e.target)) closeCtx();
+  if (!cpWrap.contains(e.target)) closeCp();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeCtx(); closeCp(); }
+});
+
+// ── NAV ──
+document.getElementById('btnPrev').addEventListener('click', () => { weekOffset--; saveState(); render(); });
+document.getElementById('btnNext').addEventListener('click', () => { weekOffset++; saveState(); render(); });
+document.getElementById('btnToday').addEventListener('click', () => { weekOffset = 0; saveState(); render(); });
+
+// ── THEME ──
+document.getElementById('themeSelect').addEventListener('change', function() {
+  document.body.className = this.value;
+  localStorage.setItem('tw_theme', this.value);
+});
+
+// ── INIT ──
+loadState();
+render();
+</script>
+</body>
+</html>
